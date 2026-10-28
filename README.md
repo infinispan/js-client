@@ -109,7 +109,7 @@ built. Delete that directory to force a fresh download.
 To test against a specific Infinispan version:
 
 ```bash
-INFINISPAN_VERSION=16.1.3 npm run test:docker
+INFINISPAN_VERSION=16.3.1 npm run test:docker
 ```
 
 ### Manual container lifecycle
