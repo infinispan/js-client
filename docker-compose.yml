@@ -1,5 +1,5 @@
 x-server: &server
-  image: quay.io/infinispan/server:${INFINISPAN_VERSION:-16.1}
+  image: quay.io/infinispan/server:${INFINISPAN_VERSION:-16.3}
 
 # Optional server modules required by the tests, populated by
 # scripts/server-libs.js and shared read-only by every server container.
