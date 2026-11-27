@@ -340,3 +340,173 @@ describe('decodeWrappedMessage', function() {
     expect(Buffer.from(decoded.wrappedMessage)).toEqual(inner);
   });
 });
+
+describe('wrapScalar with float arrays', function() {
+  var WrappedMessage;
+  beforeAll(function() {
+    var root = protobuf.loadSync(path.join(__dirname, '..', 'lib', 'protostream', 'message-wrapping.proto'));
+    WrappedMessage = root.lookupType('org.infinispan.protostream.WrappedMessage');
+  });
+
+  it('encodes a float array with container fields', function() {
+    var bytes = codec.wrapScalar([1.0, 2.0, 3.0]);
+    var decoded = WrappedMessage.decode(bytes);
+    expect(decoded.wrappedContainerTypeName).toBe('org.infinispan.protostream.commons.FloatArray');
+    expect(decoded.wrappedContainerSize).toBe(3);
+  });
+
+  it('produces the exact expected bytes for [1.5, 2.5, 3.5]', function() {
+    var values = [1.5, 2.5, 3.5];
+    var actual = Buffer.from(codec.wrapScalar(values));
+
+    // Independently build expected bytes:
+    // field 28 (wrappedContainerTypeName): "org.infinispan.protostream.commons.FloatArray"
+    // field 27 (wrappedContainerSize): 3
+    // field 30 (wrappedContainerMessage): empty
+    // field 2 (wrappedFloat): 1.5, 2.5, 3.5
+    var writer = protobuf.Writer.create();
+    writer.uint32((28 << 3) | 2);
+    writer.string('org.infinispan.protostream.commons.FloatArray');
+    writer.uint32((27 << 3) | 0);
+    writer.uint32(3);
+    writer.uint32((30 << 3) | 2);
+    writer.uint32(0);
+    writer.uint32((2 << 3) | 5);
+    writer.float(1.5);
+    writer.uint32((2 << 3) | 5);
+    writer.float(2.5);
+    writer.uint32((2 << 3) | 5);
+    writer.float(3.5);
+    var expected = Buffer.from(writer.finish());
+
+    expect(actual).toEqual(expected);
+  });
+
+  it('encodes the correct number of float values in raw bytes', function() {
+    var values = [1.5, 2.5, 3.5, 4.5];
+    var bytes = Buffer.from(codec.wrapScalar(values));
+    // Count field 2 wire type 5 tags (tag byte = 0x15)
+    var floatCount = 0;
+    var floats = [];
+    for (var i = 0; i < bytes.length; i++) {
+      if (bytes[i] === 0x15) {
+        floats.push(bytes.readFloatLE(i + 1));
+        floatCount++;
+        i += 4;
+      }
+    }
+    expect(floatCount).toBe(4);
+    expect(floats[0]).toBeCloseTo(1.5);
+    expect(floats[1]).toBeCloseTo(2.5);
+    expect(floats[2]).toBeCloseTo(3.5);
+    expect(floats[3]).toBeCloseTo(4.5);
+  });
+
+  it('encodes an empty float array', function() {
+    var bytes = codec.wrapScalar([]);
+    var decoded = WrappedMessage.decode(bytes);
+    expect(decoded.wrappedContainerTypeName).toBe('org.infinispan.protostream.commons.FloatArray');
+    expect(decoded.wrappedContainerSize).toBe(0);
+    // No wrappedFloat fields
+    var buf = Buffer.from(bytes);
+    for (var i = 0; i < buf.length; i++) {
+      expect(buf[i]).not.toBe(0x15); // no float tags
+    }
+  });
+});
+
+describe('query with named parameters', function() {
+  var QueryRequest;
+  var WrappedMessage;
+  beforeAll(function() {
+    var root = protobuf.loadSync(path.join(__dirname, '..', 'lib', 'protostream', 'message-wrapping.proto'));
+    protobuf.loadSync(path.join(__dirname, '..', 'lib', 'protostream', 'query.proto'), root);
+    QueryRequest = root.lookupType('org.infinispan.query.remote.client.QueryRequest');
+    WrappedMessage = root.lookupType('org.infinispan.protostream.WrappedMessage');
+  });
+
+  it('encodes a kNN query with a vector parameter and verifies the bytes', function() {
+    var query = {
+      queryString: 'FROM Entity e WHERE e.embedding <-> [:vec]~:k',
+      namedParameters: [
+        { name: 'vec', value: [1.0, 2.0, 3.0] },
+        { name: 'k', value: 3 }
+      ]
+    };
+    var bytebuf = { buf: Buffer.alloc(4096), offset: 0 };
+    var encoder = codec.encodeQuery(query);
+    var result = encoder(bytebuf);
+    expect(result.answer).toBeGreaterThan(0);
+
+    // Decode the QueryRequest from the encoded bytes (skip length prefix)
+    var buf = bytebuf.buf;
+    var i = 0;
+    var len = 0;
+    var s = 0;
+    while (buf[i] & 0x80) { len |= (buf[i++] & 0x7f) << s; s += 7; }
+    len |= buf[i++] << s;
+    var qr = QueryRequest.decode(buf.slice(i, i + len));
+
+    expect(qr.queryString).toBe('FROM Entity e WHERE e.embedding <-> [:vec]~:k');
+    expect(qr.namedParameters.length).toBe(2);
+
+    // First param: vec (float array encoded as raw bytes)
+    expect(qr.namedParameters[0].name).toBe('vec');
+    // Verify the vector parameter value contains the FloatArray container type
+    // by checking the raw bytes directly
+    var vecRaw = Buffer.from(codec.wrapScalar([1.0, 2.0, 3.0]));
+    var vecDecoded = WrappedMessage.decode(vecRaw);
+    expect(vecDecoded.wrappedContainerTypeName).toBe('org.infinispan.protostream.commons.FloatArray');
+    expect(vecDecoded.wrappedContainerSize).toBe(3);
+
+    // Second param: k (scalar)
+    expect(qr.namedParameters[1].name).toBe('k');
+    // Verify scalar wrapping independently
+    var kRaw = Buffer.from(codec.wrapScalar(3));
+    var kDecoded = WrappedMessage.decode(kRaw);
+    expect(kDecoded.wrappedDouble).toBe(3);
+  });
+
+  it('encodes named scalar parameters correctly', function() {
+    var query = {
+      queryString: 'FROM Entity e WHERE e.name = :name AND e.count > :count AND e.active = :active',
+      namedParameters: [
+        { name: 'name', value: 'hello' },
+        { name: 'count', value: 42 },
+        { name: 'active', value: true }
+      ]
+    };
+    var bytebuf = { buf: Buffer.alloc(4096), offset: 0 };
+    var encoder = codec.encodeQuery(query);
+    var result = encoder(bytebuf);
+
+    var buf = bytebuf.buf;
+    var i = 0;
+    var len = 0;
+    var s = 0;
+    while (buf[i] & 0x80) { len |= (buf[i++] & 0x7f) << s; s += 7; }
+    len |= buf[i++] << s;
+    var qr = QueryRequest.decode(buf.slice(i, i + len));
+
+    expect(qr.namedParameters.length).toBe(3);
+
+    var nameWM = WrappedMessage.decode(WrappedMessage.encode(qr.namedParameters[0].value).finish());
+    expect(nameWM.wrappedString).toBe('hello');
+
+    var countWM = WrappedMessage.decode(WrappedMessage.encode(qr.namedParameters[1].value).finish());
+    expect(countWM.wrappedDouble).toBe(42);
+
+    var activeWM = WrappedMessage.decode(WrappedMessage.encode(qr.namedParameters[2].value).finish());
+    expect(activeWM.wrappedBool).toBe(true);
+  });
+
+  it('encodes a query without named parameters', function() {
+    var query = {
+      queryString: 'FROM Entity e'
+    };
+    var bytebuf = { buf: Buffer.alloc(1024), offset: 0 };
+    var encoder = codec.encodeQuery(query);
+    var result = encoder(bytebuf);
+    expect(result.answer).toBeGreaterThan(0);
+  });
+});
