@@ -10,7 +10,9 @@
   "scripts": {
     "lint": "eslint --ignore-path .gitignore lib spec index.js",
     "test": "node scripts/docker-test.js",
-    "docker:up": "docker compose -p ispn-test up -d --wait && docker compose -p ispn-test --profile failover create server-failover-one server-failover-two server-failover-three",
+    "test:docker": "node scripts/docker-test.js",
+    "server:libs": "node scripts/server-libs.js",
+    "docker:up": "node scripts/server-libs.js && docker compose -p ispn-test up -d --wait && docker compose -p ispn-test --profile failover create server-failover-one server-failover-two server-failover-three",
     "docker:down": "docker compose -p ispn-test --profile failover down --remove-orphans",
     "ssl:generate": "node scripts/make-ssl.js",
     "docs:api": "jsdoc -d out/apidocs lib/*.js",
