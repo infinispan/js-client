@@ -100,6 +100,12 @@ This starts all required containers, generates SSL certificates if needed,
 waits for the cluster to form, runs the full test suite, and tears down
 the containers on exit.
 
+The containers run the upstream `quay.io/infinispan/server` image directly.
+The optional server modules required by the tests (Nashorn and, from Infinispan
+16.3, the JSON POJO transcoder) are downloaded once into `out/server-lib` and
+mounted read-only into every container, so no per-service server images are
+built. Delete that directory to force a fresh download.
+
 To test against a specific Infinispan version:
 
 ```bash

@@ -28,7 +28,11 @@ if (!fs.existsSync('out/ssl/server/server.p12')) {
   execSync('node scripts/make-ssl.js', { stdio: 'inherit' });
 }
 
-// Step 2: Start containers
+// Step 2: Fetch the optional server modules shared by all containers
+console.log('Preparing Infinispan server modules...');
+execSync('node scripts/server-libs.js', { stdio: 'inherit' });
+
+// Step 3: Start containers
 console.log('Starting Infinispan containers...');
 execSync(`docker compose -p ${PROJECT} up -d --wait`, { stdio: 'inherit' });
 execSync(
@@ -36,7 +40,7 @@ execSync(
   { stdio: 'inherit' }
 );
 
-// Step 3: Detect container IPs
+// Step 4: Detect container IPs
 function getContainerIp(name) {
   try {
     var ip = execSync(
@@ -73,7 +77,7 @@ console.log(`  failover: (started on demand by tests)`);
 console.log(`  earth:    ${process.env.ISPN_EARTH_HOST}`);
 console.log(`  moon:     ${process.env.ISPN_MOON_HOST}`);
 
-// Step 4: Wait for cluster to form
+// Step 5: Wait for cluster to form
 console.log('Waiting for cluster to form...');
 const MAX_RETRIES = 30;
 let clusterFormed = false;
@@ -103,7 +107,7 @@ if (!clusterFormed) {
   process.exit(1);
 }
 
-// Step 5: Run tests
+// Step 6: Run tests
 console.log('Running tests...');
 const result = spawnSync('npx', ['jasmine'].concat(process.argv.slice(2)), {
   stdio: 'inherit',

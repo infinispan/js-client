@@ -1,17 +1,18 @@
-x-server-build: &server-build
-  build:
-    context: .
-    dockerfile: Dockerfile.server
-    args:
-      INFINISPAN_VERSION: ${INFINISPAN_VERSION:-16.1}
+x-server: &server
+  image: quay.io/infinispan/server:${INFINISPAN_VERSION:-16.1}
+
+# Optional server modules required by the tests, populated by
+# scripts/server-libs.js and shared read-only by every server container.
+x-server-lib: &server-lib ./out/server-lib:/opt/infinispan/server/lib:ro
 
 services:
   # Standalone server for local tests
   server-local:
-    <<: *server-build
+    <<: *server
     container_name: ispn-local
     hostname: server-local
     volumes:
+      - *server-lib
       - ./spec/configs/infinispan.xml:/opt/infinispan/server/conf/infinispan.xml:ro
     environment:
       USER: admin
@@ -29,10 +30,11 @@ services:
 
   # Cluster nodes (3-node)
   server-one:
-    <<: *server-build
+    <<: *server
     container_name: ispn-cluster-1
     hostname: server-one
     volumes:
+      - *server-lib
       - ./spec/configs/docker/infinispan-clustered.xml:/opt/infinispan/server/conf/infinispan.xml:ro
     environment:
       USER: admin
@@ -53,10 +55,11 @@ services:
           - cluster-dns-ping
 
   server-two:
-    <<: *server-build
+    <<: *server
     container_name: ispn-cluster-2
     hostname: server-two
     volumes:
+      - *server-lib
       - ./spec/configs/docker/infinispan-clustered.xml:/opt/infinispan/server/conf/infinispan.xml:ro
     environment:
       USER: admin
@@ -77,10 +80,11 @@ services:
           - cluster-dns-ping
 
   server-three:
-    <<: *server-build
+    <<: *server
     container_name: ispn-cluster-3
     hostname: server-three
     volumes:
+      - *server-lib
       - ./spec/configs/docker/infinispan-clustered.xml:/opt/infinispan/server/conf/infinispan.xml:ro
     environment:
       USER: admin
@@ -102,10 +106,11 @@ services:
 
   # SSL server
   server-ssl:
-    <<: *server-build
+    <<: *server
     container_name: ispn-ssl
     hostname: server-ssl
     volumes:
+      - *server-lib
       - ./spec/configs/infinispan-ssl.xml:/opt/infinispan/server/conf/infinispan.xml:ro
       - ./out/ssl/server/server.p12:/opt/infinispan/server/conf/server.p12:ro
       - ./out/ssl/client/client.p12:/opt/infinispan/server/conf/client.p12:ro
@@ -129,11 +134,12 @@ services:
 
   # Failover cluster nodes (started on demand by tests)
   server-failover-one:
-    <<: *server-build
+    <<: *server
     container_name: ispn-failover-1
     hostname: server-failover-one
     profiles: ["failover"]
     volumes:
+      - *server-lib
       - ./spec/configs/docker/infinispan-clustered.xml:/opt/infinispan/server/conf/infinispan.xml:ro
     environment:
       USER: admin
@@ -154,11 +160,12 @@ services:
           - failover-dns-ping
 
   server-failover-two:
-    <<: *server-build
+    <<: *server
     container_name: ispn-failover-2
     hostname: server-failover-two
     profiles: ["failover"]
     volumes:
+      - *server-lib
       - ./spec/configs/docker/infinispan-clustered.xml:/opt/infinispan/server/conf/infinispan.xml:ro
     environment:
       USER: admin
@@ -179,11 +186,12 @@ services:
           - failover-dns-ping
 
   server-failover-three:
-    <<: *server-build
+    <<: *server
     container_name: ispn-failover-3
     hostname: server-failover-three
     profiles: ["failover"]
     volumes:
+      - *server-lib
       - ./spec/configs/docker/infinispan-clustered.xml:/opt/infinispan/server/conf/infinispan.xml:ro
     environment:
       USER: admin
@@ -205,10 +213,11 @@ services:
 
   # Cross-site replication servers
   server-earth:
-    <<: *server-build
+    <<: *server
     container_name: ispn-earth
     hostname: server-earth
     volumes:
+      - *server-lib
       - ./spec/configs/docker/infinispan-xsite-EARTH.xml:/opt/infinispan/server/conf/infinispan.xml:ro
     environment:
       USER: admin
@@ -230,10 +239,11 @@ services:
           - earth-dns-ping
 
   server-moon:
-    <<: *server-build
+    <<: *server
     container_name: ispn-moon
     hostname: server-moon
     volumes:
+      - *server-lib
       - ./spec/configs/docker/infinispan-xsite-MOON.xml:/opt/infinispan/server/conf/infinispan.xml:ro
     environment:
       USER: admin
