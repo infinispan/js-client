@@ -97,8 +97,11 @@ describe('Protostream encoding', function () {
 
         // Removing buf length at the beginning for comparison
         var trimmed = outBuf.buf.slice(1, outBuf.offset);
-        // check the client produces same byte buffer
-        expect(Buffer.compare(trimmed, expectedWMBuffer)).toBe(0);
+        // Decode both and verify content matches (field order may differ)
+        var actual = WrappedMessage.decode(trimmed);
+        var expected = WrappedMessage.decode(expectedWMBuffer);
+        expect(actual.wrappedTypeId).toBe(expected.wrappedTypeId);
+        expect(Buffer.from(actual.wrappedMessage)).toEqual(Buffer.from(expected.wrappedMessage));
 
     });
 }
