@@ -1,5 +1,9 @@
-ARG INFINISPAN_VERSION=16.1
+ARG INFINISPAN_VERSION=latest
 FROM quay.io/infinispan/server:${INFINISPAN_VERSION}
+
+# Install the JSON POJO transcoder, which is an optional module since Infinispan 16.3
+RUN ISPN_VERSION=$(/opt/infinispan/bin/server.sh --version | sed -n 's/^Infinispan Server \([^ ]*\).*/\1/p') && \
+    /opt/infinispan/bin/cli.sh install org.infinispan:infinispan-json-pojo-transcoder:${ISPN_VERSION}
 
 # Install Nashorn script engine for server-side JavaScript execution
 RUN /opt/infinispan/bin/cli.sh install org.openjdk.nashorn:nashorn-core:15.4 && \
