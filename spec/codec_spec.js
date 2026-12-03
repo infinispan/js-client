@@ -510,3 +510,28 @@ describe('query with named parameters', function() {
     expect(result.answer).toBeGreaterThan(0);
   });
 });
+
+describe('wrappedMessage encoding', function() {
+  it('writes wrappedTypeId before wrappedMessage for typed messages', function() {
+    var root = new protobuf.Root();
+    protobuf.parse('syntax = "proto3"; package test; message M { string name = 1; }', root);
+    var M = root.lookupType('.test.M');
+    var msg = M.create({ name: 'hello' });
+
+    var bytebuf = { buf: Buffer.alloc(2048), offset: 0 };
+    var encoder = codec.encodeProtobuf(msg, function() { return 999; });
+    var result = encoder(bytebuf);
+    var bytes = bytebuf.buf.slice(0, result.answer);
+
+    // Skip length prefix
+    var i = 0;
+    while (bytes[i] & 0x80) i++;
+    i++;
+
+    // First field should be 19 (wrappedTypeId)
+    var tag = 0, s = 0;
+    do { var b = bytes[i++]; tag |= (b & 0x7f) << s; s += 7; } while (b & 0x80);
+    expect(tag >> 3).toBe(19);
+    expect(tag & 0x7).toBe(0);
+  });
+});
