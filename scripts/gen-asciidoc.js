@@ -44,7 +44,7 @@ execSync([
   '-a code_tutorials=https://github.com/infinispan/infinispan-simple-tutorials/',
   '-a query_docs=https://infinispan.org/docs/stable/titles/query/query.html',
   `-o "${outDir}/index.html"`,
-  `"${srcDir}/titles/index.asciidoc"`
+  `"${srcDir}/titles/js-client.asciidoc"`
 ].join(' '), { stdio: 'inherit' });
 
 fs.cpSync(path.join(srcDir, 'css'), path.join(outDir, 'css'), { recursive: true });
