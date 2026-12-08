@@ -51,7 +51,10 @@ jobs:
         run: npm install
 
       - name: Set version
-        run: npm version ${{ github.event.inputs.version }} -m "Release %s"
+        run: |
+          git add -A
+          git diff --cached --quiet || git commit -m "Update lock file"
+          npm version ${{ github.event.inputs.version }} -m "Release %s"
 
       - name: Publish to npm
         run: npm publish --provenance --access public
