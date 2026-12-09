@@ -217,6 +217,6 @@ describe('Querying in application/x-protostream format',function () {
             client.disconnect();
         }
     });
-    
+
 }
 );

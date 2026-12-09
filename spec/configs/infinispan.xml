@@ -14,17 +14,17 @@
          <locking acquire-timeout="30000" concurrency-level="1000" />
          <encoding media-type="text/plain"/>
       </local-cache>
-      <local-cache name="memcachedCache">
+      <local-cache name="memcachedCache" statistics="true">
          <locking acquire-timeout="30000" concurrency-level="1000" />
          <encoding media-type="text/plain"/>
       </local-cache>
-      <local-cache name="namedCache">
+      <local-cache name="namedCache" statistics="true">
          <encoding media-type="text/plain"/>
       </local-cache>
-      <local-cache name="jsonCache">
+      <local-cache name="jsonCache" statistics="true">
          <encoding media-type="text/plain"/>
       </local-cache>
-      <local-cache name="protoStreamCache">
+      <local-cache name="protoStreamCache" statistics="true">
          <encoding>
              <key media-type="text/plain"/>
 	     <value media-type="application/x-protostream"/>
