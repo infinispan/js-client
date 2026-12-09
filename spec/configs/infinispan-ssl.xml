@@ -11,15 +11,15 @@
         <security>
             <authorization/>
         </security>
-        <local-cache name="default">
+        <local-cache name="default" statistics="true">
             <encoding media-type="text/plain"/>
             <locking acquire-timeout="30000" concurrency-level="1000"/>
         </local-cache>
-        <local-cache name="memcachedCache">
+        <local-cache name="memcachedCache" statistics="true">
             <encoding media-type="text/plain"/>
             <locking acquire-timeout="30000" concurrency-level="1000" />
         </local-cache>
-        <local-cache name="namedCache">
+        <local-cache name="namedCache" statistics="true">
             <encoding media-type="text/plain"/>
         </local-cache>
     </cache-container>

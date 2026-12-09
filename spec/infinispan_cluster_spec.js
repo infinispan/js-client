@@ -1,7 +1,9 @@
 var _ = require('underscore');
+var protobuf = require('protobufjs');
 
 var t = require('./utils/testing'); // Testing dependency
 var tests = require('./tests'); // Shared tests
+var ispn = require('../lib/infinispan');
 
 describe('Infinispan cluster client', function() {
   var client = t.client(t.cluster1, t.authOpts);
@@ -87,6 +89,40 @@ describe('Infinispan cluster client', function() {
       expect(JSON.parse(actual)).toEqual(value);
     };
   }
+
+  it('can query on a distributed cache with topology-aware routing', async function () {
+    var myProto = `syntax = "proto3";
+package testpkg;
+/**
+ * @TypeId(1000046)
+ * @Indexed
+ */
+message Item {
+    /** @Keyword(projectable = true, sortable = true) */
+    string name = 1;
+}`;
+    var root = new protobuf.Root();
+    protobuf.parse(myProto, root);
+    var Item = root.lookupType('.testpkg.Item');
+
+    var metaClient = await ispn.client(t.cluster1, { authentication: t.authOpts.authentication, cacheName: '___protobuf_metadata', dataFormat: { keyType: 'text/plain', valueType: 'text/plain' } });
+    var distClient = await t.client(t.cluster1, { authentication: t.authOpts.authentication, cacheName: 'protoStreamDistCache', dataFormat: { keyType: 'text/plain', valueType: 'application/x-protostream' } });
+    try {
+      await metaClient.put('testpkg/Item.proto', myProto);
+      distClient.registerProtostreamRoot(root);
+      distClient.registerProtostreamType('.testpkg.Item', 1000046);
+      await distClient.clear();
+      for (var i = 0; i < 5; i++) {
+        await distClient.put(`item${i}`, Item.create({ name: `Item${i}` }));
+      }
+      var results = await distClient.query({ queryString: 'from testpkg.Item ORDER BY name' });
+      expect(results.length).toBe(5);
+      await distClient.clear();
+    } finally {
+      await metaClient.disconnect();
+      await distClient.disconnect();
+    }
+  });
 
   // Since Jasmine 1.3 does not have afterAll callback, this disconnect test must be last
   it('disconnects client', function(done) { client

@@ -20,6 +20,12 @@
             <locking acquire-timeout="30000" concurrency-level="1000" />
             <encoding media-type="text/plain"/>
         </distributed-cache>
+        <distributed-cache name="protoStreamDistCache" statistics="true">
+            <encoding>
+                <key media-type="text/plain"/>
+                <value media-type="application/x-protostream"/>
+            </encoding>
+        </distributed-cache>
     </cache-container>
 
     <server xmlns="urn:infinispan:server:16.1">
